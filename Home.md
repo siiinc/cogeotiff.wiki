@@ -63,19 +63,14 @@ Note there is a lot of leftover junk in here from geotiffjs implementation so ig
 import DataTile from 'ol/source/DataTile.js';
 import TileGrid from 'ol/tilegrid/TileGrid.js';
 
-import {
-  Projection,
-  get as getCachedProjection,
-  toUserCoordinate,
-  toUserExtent,
-} from 'ol/proj.js';
-import { SourceHttp } from '@chunkd/source-http';
-import { SourceView } from '@chunkd/source';
-import { CogTiff, CogTiffImage } from '@cogeotiff/core';
-import { clamp } from 'ol/math.js';
-import { getCenter, getIntersection } from 'ol/extent.js';
-import { error as logError } from 'ol/console.js';
-import { fromCode as unitsFromCode } from 'ol/proj/Units.js';
+import {get as getCachedProjection, toUserCoordinate, toUserExtent,} from 'ol/proj.js';
+import {SourceHttp} from '@chunkd/source-http';
+import {SourceView} from '@chunkd/source';
+import {CogTiff} from '@maxar/cogeotiff-core';
+import {clamp} from 'ol/math.js';
+import {getCenter, getIntersection} from 'ol/extent.js';
+import {error as logError} from 'ol/console.js';
+
 
 /**
  * TODO: fixup
@@ -88,29 +83,6 @@ function isMask(image) {
   return false;
 }
 
-/**
- * @param {true|false|'auto'} preference The convertToRGB option.
- * @param {CogTiffImage} image The image.
- * @return {boolean} Use the `image.readRGB()` method.
- */
-function readRGB(preference, image) {
-  if (!preference) {
-    return false;
-  }
-  if (preference === true) {
-    return true;
-  }
-  if (image.samplesPerPixel !== 3) {
-    return false;
-  }
-  const interpretation = image.photometricInterpretation;
-  return (
-    interpretation === 5 ||
-    interpretation === 6 ||
-    interpretation === 8 ||
-    interpretation === 9
-  );
-}
 
 /**
  * @typedef {Object} SourceInfo
@@ -162,7 +134,7 @@ const STATISTICS_MINIMUM = 'STATISTICS_MINIMUM';
 const defaultTileSize = 256;
 
 /**
- * @typedef {import("@cogeotiff/core").CogTiffImage} CogTiffImage
+ * @typedef {import("@maxar/cogeotiff-core").CogTiffImage} CogTiffImage
  */
 
 
@@ -230,19 +202,6 @@ function getProjection(image) {
 }
 
 /**
- * @param {CogTiff} tiff A GeoTIFF.
- * @return {Promise<Array<CogTiffImage>>} Resolves to a list of images.
- */
-function getImagesForTIFF(tiff) {
-  const count = tiff.images.length;
-  const requests = new Array(count);
-  for (let i = 0; i < count; ++i) {
-    requests[i] = tiff.images[i];
-  }
-  return Promise.all(requests);
-}
-
-/**
  * @param {SourceInfo} source The GeoTIFF source.
  * @param {Object} options Options for the GeoTIFF source.
  * @return {Promise<Array<CogTiffImage>>} Resolves to a list of images.
@@ -255,12 +214,12 @@ function getImagesForSource(source, options) {
   } else {
     //todo: handle options
     let headers;
-    if (options.hasOwnProperty('headers')) headers = options['headers'];
+    if (Object.prototype.hasOwnProperty.call(options, 'headers')) headers = options['headers'];
     const tiffSource = new SourceView(new SourceHttp(source.url, headers));
     let headerSize;
-    if (options.hasOwnProperty('headerSize')) headerSize = options['headerSize'];
+    if (Object.prototype.hasOwnProperty.call(options, 'headerSize')) headerSize = options['headerSize'];
     let tileSize;
-    if (options.hasOwnProperty('tileSize')) tileSize = options['tileSize'];
+    if (Object.prototype.hasOwnProperty.call(options, 'tileSize')) tileSize = options['tileSize'];
     return CogTiff.createEx(tiffSource, headerSize, tileSize).then((tiff) => tiff.images);
   }
 
@@ -346,13 +305,13 @@ function getMaxForDataType(array) {
 }
 
 /**
- * 
- * @param {number} x 
- * @param {number} y 
- * @param {number[]} bands 
- * @param {number} xSize 
- * @param {number} zSize 
- * @returns 
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {number[]} bands
+ * @param {number} xSize
+ * @param {number} zSize
+ * @returns
  */
 function getBIP2DarrayIndex(x, y, bands, xSize, zSize) {
   return bands.map((band) => y * xSize * zSize + x * zSize + band);
@@ -360,24 +319,24 @@ function getBIP2DarrayIndex(x, y, bands, xSize, zSize) {
 
 
 /**
- * 
- * @param {number} x 
- * @param {number} y 
+ *
+ * @param {number} x
+ * @param {number} y
  * @param {number} band
- * @param {number} xSize 
- * @param {number} zSize 
- * @returns 
+ * @param {number} xSize
+ * @param {number} zSize
+ * @returns
  */
 function getBIP2DarrayIndexSingle(x, y, band, xSize, zSize) {
   return y * xSize * zSize + x * zSize + band;
 }
 
 /**
- * 
- * @param {number} sample_format 
- * @param {number} bits_per_sample 
- * @param {ArrayBuffer} tileData 
- * @returns 
+ *
+ * @param {number} sample_format
+ * @param {number} bits_per_sample
+ * @param {ArrayBuffer} tileData
+ * @returns
  */
 function arrayBufferToTypedArray(sample_format, bits_per_sample, tileData) {
   let view = null;
@@ -414,7 +373,7 @@ function arrayBufferToTypedArray(sample_format, bits_per_sample, tileData) {
 }
 
 const arrayRange = (start = 0, stop = 2, step = 1) =>
-  Array.from({ length: (stop - start) / step + 1 }, (value, index) => start + index * step);
+    Array.from({ length: (stop - start) / step + 1 }, (value, index) => start + index * step);
 
 const RED = 0;
 const GREEN = 1;
@@ -423,10 +382,10 @@ const ALPHA = 3;
 const CANVAS_NUM_BANDS = 4;
 
 /**
- * 
- * @param {number} gain 
- * @param {number} bias 
- * @param {number} sourceValue 
+ *
+ * @param {number} gain
+ * @param {number} bias
+ * @param {number} sourceValue
  * @returns number
  */
 function clampValue(gain, bias, sourceValue) {
@@ -434,19 +393,6 @@ function clampValue(gain, bias, sourceValue) {
   return value
 }
 
-/**
- * @typedef {Object} GeoTIFFSourceOptions
- * @property {boolean} [forceXHR=false] Whether to force the usage of the browsers XMLHttpRequest API.
- * @property {Object<string, string>} [headers] additional key-value pairs of headers to be passed with each request. Key is the header name, value the header value.
- * @property {string} [credentials] How credentials shall be handled. See
- * https://developer.mozilla.org/en-US/docs/Web/API/fetch for reference and possible values
- * @property {number} [maxRanges] The maximum amount of ranges to request in a single multi-range request.
- * By default only a single range is used.
- * @property {boolean} [allowFullFile=false] Whether or not a full file is accepted when only a portion is
- * requested. Only use this when you know the source image to be small enough to fit in memory.
- * @property {number} [blockSize=65536] The block size to use.
- * @property {number} [cacheSize=100] The number of blocks that shall be held in a LRU cache.
- */
 
 /**
  * @typedef {Object} Options
@@ -458,11 +404,6 @@ function clampValue(gain, bias, sourceValue) {
  * sources, one with 3 bands and {@link import("./GeoTIFF.js").SourceInfo nodata} configured, and
  * another with 1 band, the resulting data tiles will have 5 bands: 3 from the first source, 1 alpha
  * band from the first source, and 1 band from the second source.
- * @property {GeoTIFFSourceOptions} [sourceOptions] Additional options to be passed to [geotiff.js](https://geotiffjs.github.io/geotiff.js/module-geotiff.html)'s `fromUrl` or `fromUrls` methods.
- * @property {true|false|'auto'} [convertToRGB=false] By default, bands from the sources are read as-is. When
- * reading GeoTIFFs with the purpose of displaying them as RGB images, setting this to `true` will
- * convert other color spaces (YCbCr, CMYK) to RGB.  Setting the option to `'auto'` will make it so CMYK, YCbCr,
- * CIELab, and ICCLab images will automatically be converted to RGB.
  * @property {boolean} [normalize=true] By default, the source data is normalized to values between
  * 0 and 1 with scaling factors based on the raster statistics or `min` and `max` properties of each source.
  * If instead you want to work with the raw values in a style expression, set this to `false`.  Setting this option
@@ -539,6 +480,18 @@ class GeoTIFFSource extends DataTile {
     this.samplesPerPixel_;
 
     /**
+     * @type {Array<number>}
+     * @private
+     */
+    this.bitsPerSample_;
+
+    /**
+     * @type {Array<number>}
+     * @private
+     */
+    this.sampleFormat_;
+
+    /**
      * @type {Array<Array<number>>}
      * @private
      */
@@ -549,6 +502,7 @@ class GeoTIFFSource extends DataTile {
      * @private
      */
     this.metadata_;
+
 
     /**
      * @type {boolean}
@@ -568,10 +522,6 @@ class GeoTIFFSource extends DataTile {
      */
     this.error_ = null;
 
-    /**
-     * @type {true|false|'auto'}
-     */
-    this.convertToRGB_ = options.convertToRGB || false;
 
     this.setKey(this.sourceInfo_.map((source) => source.url).join(','));
 
@@ -579,19 +529,19 @@ class GeoTIFFSource extends DataTile {
     const requests = new Array(numSources);
     for (let i = 0; i < numSources; ++i) {
       requests[i] = getImagesForSource(
-        this.sourceInfo_[i],
-        this.sourceOptions_
+          this.sourceInfo_[i],
+          this.sourceOptions_
       );
     }
     Promise.all(requests)
-      .then(function (sources) {
-        self.configure_(sources);
-      })
-      .catch(function (error) {
-        logError(error);
-        self.error_ = error;
-        self.setState('error');
-      });
+        .then(function (sources) {
+          self.configure_(sources);
+        })
+        .catch(function (error) {
+          logError(error);
+          self.error_ = error;
+          self.setState('error');
+        });
   }
 
   /**
@@ -664,7 +614,7 @@ class GeoTIFFSource extends DataTile {
       const imageCount = images.length;
       if (masks.length > 0 && masks.length !== imageCount) {
         throw new Error(
-          `Expected one mask per image found ${masks.length} masks and ${imageCount} images`
+            `Expected one mask per image found ${masks.length} masks and ${imageCount} images`
         );
       }
 
@@ -674,19 +624,24 @@ class GeoTIFFSource extends DataTile {
       const renderTileSizes = new Array(imageCount);
       const sourceResolutions = new Array(imageCount);
 
+      this.bitsPerSample_ = new Array(sources.length);
+      this.sampleFormat_ = new Array(sources.length);
+
       nodataValues[sourceIndex] = new Array(imageCount);
       metadata[sourceIndex] = new Array(imageCount);
 
       for (let imageIndex = 0; imageIndex < imageCount; ++imageIndex) {
         const image = images[imageIndex];
         const nodataValue = image.gdalNoData;
+        this.bitsPerSample_[imageIndex] = image.bitsPerSample[0];
+        this.sampleFormat_[imageIndex] = image.sampleFormat[0];
         metadata[sourceIndex][imageIndex] = null;//image.getGDALMetadata(0);
         nodataValues[sourceIndex][imageIndex] = nodataValue;
 
         const wantedSamples = this.sourceInfo_[sourceIndex].bands;
         samplesPerPixel[sourceIndex] = wantedSamples
-          ? wantedSamples.length
-          : image.samplesPerPixel;
+            ? wantedSamples.length
+            : image.samplesPerPixel;
         const level = imageCount - (imageIndex + 1);
 
         if (!sourceExtent) {
@@ -704,8 +659,8 @@ class GeoTIFFSource extends DataTile {
 
         // request larger blocks for untiled layouts
         if (
-          sourceTileSize[0] !== sourceTileSize[1] &&
-          sourceTileSize[1] < defaultTileSize
+            sourceTileSize[0] !== sourceTileSize[1] &&
+            sourceTileSize[1] < defaultTileSize
         ) {
           sourceTileSize[0] = defaultTileSize;
           sourceTileSize[1] = defaultTileSize;
@@ -741,19 +696,19 @@ class GeoTIFFSource extends DataTile {
           minZoom = resolutions.length - sourceResolutions.length;
         }
         const resolutionFactor =
-          resolutions[resolutions.length - 1] /
-          sourceResolutions[sourceResolutions.length - 1];
+            resolutions[resolutions.length - 1] /
+            sourceResolutions[sourceResolutions.length - 1];
         this.resolutionFactors_[sourceIndex] = resolutionFactor;
         const scaledSourceResolutions = sourceResolutions.map(
-          (resolution) => (resolution *= resolutionFactor)
+            (resolution) => (resolution *= resolutionFactor)
         );
         const message = `Resolution mismatch for source ${sourceIndex}, got [${scaledSourceResolutions}] but expected [${resolutions}]`;
         assertEqual(
-          resolutions.slice(minZoom, resolutions.length),
-          scaledSourceResolutions,
-          0.02,
-          message,
-          this.viewRejector
+            resolutions.slice(minZoom, resolutions.length),
+            scaledSourceResolutions,
+            0.02,
+            message,
+            this.viewRejector
         );
       }
 
@@ -761,11 +716,11 @@ class GeoTIFFSource extends DataTile {
         commonRenderTileSizes = renderTileSizes;
       } else {
         assertEqual(
-          commonRenderTileSizes.slice(minZoom, commonRenderTileSizes.length),
-          renderTileSizes,
-          0.01,
-          `Tile size mismatch for source ${sourceIndex}`,
-          this.viewRejector
+            commonRenderTileSizes.slice(minZoom, commonRenderTileSizes.length),
+            renderTileSizes,
+            0.01,
+            `Tile size mismatch for source ${sourceIndex}`,
+            this.viewRejector
         );
       }
 
@@ -773,11 +728,11 @@ class GeoTIFFSource extends DataTile {
         commonSourceTileSizes = sourceTileSizes;
       } else {
         assertEqual(
-          commonSourceTileSizes.slice(minZoom, commonSourceTileSizes.length),
-          sourceTileSizes,
-          0,
-          `Tile size mismatch for source ${sourceIndex}`,
-          this.viewRejector
+            commonSourceTileSizes.slice(minZoom, commonSourceTileSizes.length),
+            sourceTileSizes,
+            0,
+            `Tile size mismatch for source ${sourceIndex}`,
+            this.viewRejector
         );
       }
 
@@ -795,6 +750,7 @@ class GeoTIFFSource extends DataTile {
     if (!this.getProjection()) {
       this.determineProjection(sources);
     }
+
 
     this.samplesPerPixel_ = samplesPerPixel;
     this.nodataValues_ = nodataValues;
@@ -841,15 +797,13 @@ class GeoTIFFSource extends DataTile {
     }
     this.bandCount = bandCount;
 
-    const tileGrid = new TileGrid({
+    this.tileGrid = new TileGrid({
       extent: extent,
       minZoom: minZoom,
       origin: origin,
       resolutions: resolutions,
       tileSizes: commonRenderTileSizes,
     });
-
-    this.tileGrid = tileGrid;
     this.setTileSizes(commonSourceTileSizes);
 
     this.setLoader(this.loadTile_.bind(this));
@@ -883,46 +837,9 @@ class GeoTIFFSource extends DataTile {
     const sourceTileSize = this.getTileSize(z);
     const sourceCount = this.sourceImagery_.length;
     const requests = new Array(sourceCount * 2);
-    const nodataValues = this.nodataValues_;
-    const sourceInfo = this.sourceInfo_;
     for (let sourceIndex = 0; sourceIndex < sourceCount; ++sourceIndex) {
-      const source = sourceInfo[sourceIndex];
-      const resolutionFactor = this.resolutionFactors_[sourceIndex];
-      const pixelBounds = [
-        Math.round(x * (sourceTileSize[0] * resolutionFactor)),
-        Math.round(y * (sourceTileSize[1] * resolutionFactor)),
-        Math.round((x + 1) * (sourceTileSize[0] * resolutionFactor)),
-        Math.round((y + 1) * (sourceTileSize[1] * resolutionFactor)),
-      ];
       const image = this.sourceImagery_[sourceIndex][z];
-      let samples;
-      if (source.bands) {
-        samples = source.bands.map(function (bandNumber) {
-          return bandNumber - 1;
-        });
-      }
-
-      /** @type {number|Array<number>} */
-      let fillValue;
-      if ('nodata' in source && source.nodata !== null) {
-        fillValue = source.nodata;
-      } else {
-        if (!samples) {
-          fillValue = nodataValues[sourceIndex];
-        } else {
-          fillValue = samples.map(function (sampleIndex) {
-            return nodataValues[sourceIndex][sampleIndex];
-          });
-        }
-      }
-
-
-      if (readRGB(this.convertToRGB_, image)) {
-        //todo: see if this has to be done
-      } else {
-        requests[sourceIndex] = image.getTile(x, y);
-      }
-
+      requests[sourceIndex] = image.getTile(x, y);
       // requests after `sourceCount` are for mask data (if any)
       const maskIndex = sourceCount + sourceIndex;
       const mask = this.sourceMasks_[sourceIndex][z];
@@ -934,11 +851,11 @@ class GeoTIFFSource extends DataTile {
     }
 
     return Promise.all(requests)
-      .then(this.composeTile_.bind(this, sourceTileSize))
-      .catch(function (error) {
-        logError(error);
-        throw error;
-      });
+        .then(this.composeTile_.bind(this, sourceTileSize))
+        .catch(function (error) {
+          logError(error);
+          throw error;
+        });
   }
 
 
@@ -955,7 +872,6 @@ class GeoTIFFSource extends DataTile {
     const sourceCount = this.sourceImagery_.length;
     const bandCount = this.bandCount;
     const samplesPerPixel = this.samplesPerPixel_;
-    const nodataValues = this.nodataValues_;
     const normalize = this.normalize_;
     const addAlpha = this.addAlpha_;
 
@@ -966,16 +882,14 @@ class GeoTIFFSource extends DataTile {
 
     /** @type {Uint8Array|Float32Array} */
     let data;
-    // if (normalize) {
-    data = new Uint8Array(dataLength);
-    // } else {
-    //   data = new Float32Array(dataLength);
-    // }
+    if (normalize) {
+      data = new Uint8Array(dataLength);
+    } else {
+      data = new Float32Array(dataLength);
+    }
 
-
-    let transparent = addAlpha;
     for (let sourceIndex = 0; sourceIndex < sourceCount; ++sourceIndex) {
-      let view = arrayBufferToTypedArray(1, 8, sourceSamples[sourceIndex].bytes);
+      let view = arrayBufferToTypedArray(this.sampleFormat_[sourceIndex], this.bitsPerSample_[sourceIndex], sourceSamples[sourceIndex].bytes);
       const source = sourceInfo[sourceIndex];
 
       for (let y = 0; y < sourceTileSize[1]; ++y) {
@@ -990,49 +904,47 @@ class GeoTIFFSource extends DataTile {
               if (stats && STATISTICS_MINIMUM in stats) {
                 min = parseFloat(stats[STATISTICS_MINIMUM]);
               } else {
-                min = getMinForDataType(sourceSamples[sourceIndex][0]);
+                min = getMinForDataType(view);
               }
             }
             if (max === undefined) {
               if (stats && STATISTICS_MAXIMUM in stats) {
                 max = parseFloat(stats[STATISTICS_MAXIMUM]);
               } else {
-                max = getMaxForDataType(sourceSamples[sourceIndex][0]);
+                max = getMaxForDataType(view);
               }
             }
-
             gain = 255 / (max - min);
             bias = -min * gain;
           }
-
 
           const sidx = getBIP2DarrayIndex(x, y, arrayRange(0, samplesPerPixel[sourceIndex] - 1), sourceTileSize[0], samplesPerPixel[sourceIndex]);
           const didx = getBIP2DarrayIndex(x, y, arrayRange(0, bandCount - 1), 256, bandCount);
 
           switch (sidx.length) {
             case 1: // a greyscale image
+            {
+              const pixVal = clampValue(gain, bias, view[sidx[0]]);
+              data[didx[0]] = pixVal;
+              if(addAlpha)
               {
-                const pixVal = normalize ? clampValue(gain, bias, view[sidx[0]]) : view[sidx[0]];
-                data[didx[0]] = pixVal;
-                if(addAlpha) 
-                {
-                  pixVal === 0 ? data[didx[1]] = 0 : data[didx[1]] = 255;
-                }
+                pixVal === 0 ? data[didx[1]] = 0 : data[didx[1]] = 255;
               }
+            }
               break;
             default: // an RGB image
+            {
+              const r = normalize ? clampValue(gain, bias, view[sidx[0]]) : view[sidx[0]];
+              const g = normalize ? clampValue(gain, bias, view[sidx[1]]) : view[sidx[1]];
+              const b = normalize ? clampValue(gain, bias, view[sidx[2]]) : view[sidx[2]];
+              data[didx[0]] = r;
+              data[didx[1]] = g;
+              data[didx[2]] = b;
+              if(addAlpha)
               {
-                const r = view[sidx[0]];
-                const g = view[sidx[1]];
-                const b = view[sidx[2]];
-                data[didx[0]] = r;
-                data[didx[1]] = g;
-                data[didx[2]] = b;
-                if(addAlpha) 
-                {
-                  r === 0 && g === 0 && b === 0 ? data[didx[3]] = 0 : data[didx[3]] = 255;
-                }
+                r === 0 && g === 0 && b === 0 ? data[didx[3]] = 0 : data[didx[3]] = 255;
               }
+            }
           }
         }
       }
